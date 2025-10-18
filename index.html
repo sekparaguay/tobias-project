@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+ <meta charset="UTF-8" />
+ <title>Rutas del Comercio Transatlántico de Esclavos</title>
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+
+ <!-- Leaflet CSS -->
+ <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+
+ <style>
+   body {
+     font-family: Arial, sans-serif;
+     background: #f0f0f0;
+     margin: 0;
+     padding: 0;
+     text-align: center;
+   }
+   h1 {
+     background-color: #003366;
+     color: white;
+     padding: 20px;
+     margin: 0;
+   }
+   #map {
+     height: 600px;
+     width: 90%;
+     margin: 20px auto;
+     border: 2px solid #333;
+   }
+   .panel {
+     margin: 10px auto;
+     padding: 10px;
+     max-width: 800px;
+   }
+   select, button {
+     padding: 8px;
+     font-size: 16px;
+     margin: 5px;
+   }
+   #distancia {
+     font-weight: bold;
+     margin-top: 10px;
+     background: white;
+     padding: 15px;
+     border-radius: 8px;
+     border: 1px solid #ccc;
+     max-width: 700px;
+     margin-left: auto;
+     margin-right: auto;
+     text-align: left;
+   }
+   #grupo-box {
+     position: absolute;
+     top: 120px;
+     right: 30px;
+     background-color: white;
+     padding: 12px;
+     border: 2px solid #003366;
+     border-radius: 8px;
+     box-shadow: 0 0 10px rgba(0,0,0,0.1);
+     font-size: 16px;
+     text-align: left;
+     z-index: 1000;
+     display: none;
+   }
+   #grupo-box h3 {
+     margin: 0 0 10px;
+     color: #003366;
+   }
+   #grupo-box ul {
+     list-style-type: none;
+     padding: 0;
+     margin: 0;
+   }
+   #grupo-box li {
+     margin: 4px 0;
+   }
+   #toggleGrupoBtn {
+     position: absolute;
+     top: 80px;
+     right: 30px;
+     padding: 8px 12px;
+     font-size: 16px;
+     background-color: #003366;
+     color: white;
+     border: none;
+     border-radius: 6px;
+     cursor: pointer;
+     z-index: 1001;
+   }
+   #toggleGrupoBtn:hover {
+     background-color: #005599;
+   }
+ </style>
+</head>
+<body>
+
+
+ <h1>Mapa Interactivo - Rutas del Comercio Transatlántico de Esclavos</h1>
+
+
+ <div class="panel">
+   <label for="origen">Origen:</label>
+   <select id="origen"></select>
+
+
+   <label for="destino">Destino:</label>
+   <select id="destino"></select>
+
+
+   <button onclick="trazarRuta()">Mostrar Ruta y Distancia</button>
+
+
+   <div id="distancia"></div>
+ </div>
+
+
+ <div id="map"></div>
+
+
+ <button id="toggleGrupoBtn">👥 Mostrar grupo</button>
+
+
+ <div id="grupo-box">
+   <h3>Grupo: Atlantic Slave Trade</h3>
+   <ul>
+     <li>Amanda</li>
+     <li>Edu</li>
+     <li>Agus</li>
+     <li><strong>Tobi</strong></li>
+   </ul>
+ </div>
+
+
+ <!-- Leaflet JS -->
+ <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+
+ <script>
+   const puertos = {
+     "Luanda": [-8.8383, 13.2344],
+     "Elmina": [5.0848, -1.3501],
+     "Ouidah": [6.3601, 2.09],
+     "Lagos": [6.5244, 3.3792],
+     "Dakar": [14.6928, -17.4467],
+     "Bahía": [-12.9714, -38.5014],
+     "Havana": [23.1136, -82.3666],
+     "Charleston": [32.7765, -79.9311],
+     "Port-au-Prince": [18.5944, -72.3074],
+     "Lisbon": [38.7169, -9.1399]
+   };
+
+
+   const map = L.map('map').setView([0, -30], 3);
+
+
+   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+     attribution: '© OpenStreetMap'
+   }).addTo(map);
+
+
+   for (const ciudad in puertos) {
+     L.marker(puertos[ciudad]).addTo(map).bindPopup(ciudad);
+   }
+
+
+   const rutasIniciales = [
+     ["Luanda", "Bahía"],
+     ["Elmina", "Havana"],
+     ["Ouidah", "Charleston"],
+     ["Dakar", "Port-au-Prince"],
+     ["Lisbon", "Elmina"]
+   ];
+   rutasIniciales.forEach(([a, b]) => {
+     L.polyline([puertos[a], puertos[b]], {
+       color: "red",
+       weight: 2.5,
+       opacity: 0.7
+     }).addTo(map);
+   });
+
+
+   const origenSelect = document.getElementById("origen");
+   const destinoSelect = document.getElementById("destino");
+   for (const ciudad in puertos) {
+     const opt1 = document.createElement("option");
+     opt1.value = ciudad;
+     opt1.textContent = ciudad;
+     origenSelect.appendChild(opt1);
+
+
+     const opt2 = document.createElement("option");
+     opt2.value = ciudad;
+     opt2.textContent = ciudad;
+     destinoSelect.appendChild(opt2);
+   }
+
+
+   let rutaActual = null;
+
+
+   function trazarRuta() {
+     const origen = origenSelect.value;
+     const destino = destinoSelect.value;
+
+
+     if (!origen || !destino) {
+       document.getElementById("distancia").textContent = "Seleccioná origen y destino.";
+       return;
+     }
+
+
+     if (origen === destino) {
+       document.getElementById("distancia").textContent = "⚠️ Elegí dos ciudades diferentes.";
+       return;
+     }
+
+
+     if (rutaActual) {
+       map.removeLayer(rutaActual);
+     }
+
+
+     const coords1 = puertos[origen];
+     const coords2 = puertos[destino];
+
+
+     rutaActual = L.polyline([coords1, coords2], {
+       color: 'blue',
+       weight: 4,
+       opacity: 0.9
+     }).addTo(map);
+
+
+     const distancia = calcularDistancia(coords1, coords2).toFixed(2);
+     const d = parseFloat(distancia);
+
+
+     function convertirTiempo(horas) {
+       const dias = horas / 24;
+       const semanas = horas / (24 * 7);
+       return {
+         horas: horas.toFixed(1),
+         dias: dias.toFixed(2),
+         semanas: semanas.toFixed(2)
+       };
+     }
+
+
+     const tPie = convertirTiempo(d / 5);
+     const tTren = convertirTiempo(d / 80);
+     const tAuto = convertirTiempo(d / 100);
+     const tAvion = convertirTiempo(d / 800);
+     const tCohete = convertirTiempo(d / 28000);
+
+
+     let texto = `📏 Distancia entre <strong>${origen}</strong> y <strong>${destino}</strong>: <strong>${distancia} km</strong>.<br><br>`;
+     texto += `🦶 A pie: ${tPie.horas} h (${tPie.dias} días / ${tPie.semanas} semanas)<br>`;
+     texto += `🚆 En tren: ${tTren.horas} h (${tTren.dias} días / ${tTren.semanas} semanas)<br>`;
+     texto += `🚗 En auto: ${tAuto.horas} h (${tAuto.dias} días / ${tAuto.semanas} semanas)<br>`;
+     texto += `✈️ En avión: ${tAvion.horas} h (${tAvion.dias} días / ${tAvion.semanas} semanas)<br>`;
+
+
+     document.getElementById("distancia").innerHTML = texto;
+   }
+
+
+   function calcularDistancia([lat1, lon1], [lat2, lon2]) {
+     const R = 6371; // km
+     const dLat = toRad(lat2 - lat1);
+     const dLon = toRad(lon2 - lon1);
+     const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+               Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+               Math.sin(dLon / 2) * Math.sin(dLon / 2);
+     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+     return R * c;
+   }
+
+
+   function toRad(deg) {
+     return deg * Math.PI / 180;
+   }
+
+
+   document.addEventListener("DOMContentLoaded", () => {
+     const toggleBtn = document.getElementById("toggleGrupoBtn");
+     const grupoBox = document.getElementById("grupo-box");
+     toggleBtn.addEventListener("click", () => {
+       if (grupoBox.style.display === "none" || grupoBox.style.display === "") {
+         grupoBox.style.display = "block";
+         toggleBtn.textContent = "👥 Ocultar grupo";
+       } else {
+         grupoBox.style.display = "none";
+         toggleBtn.textContent = "👥 Mostrar grupo";
+       }
+     });
+   });
+ </script>
+
+
+ <footer style="margin-top: 20px; padding: 10px; font-size: 14px; color: #555;">
+   Hecho con amor por <strong>eltiotobi</strong>
+ </footer>
+
+
+</body>
+</html>
+
+
